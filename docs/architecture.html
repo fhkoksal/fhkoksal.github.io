@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Architecture - carveout-otomasyon</title><style>body{font-family:Arial,sans-serif;max-width:1100px;margin:30px auto;padding:0 20px;color:#222}.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0}.box{border:2px solid #333;border-radius:8px;padding:14px 16px;background:#f6f3ee;min-width:170px;text-align:center;font-size:15px}.box b{display:block;margin-bottom:4px}.yt{background:#fde8e6;border-color:#c00}.me{background:#e8f0fd;border-color:#2457a6}.arrow{font-size:28px}small{color:#555}</style></head><body>
+<h1>carveout-otomasyon: architecture</h1>
+<p>Single-user desktop tool. Everything runs on the channel owner's own Windows PC. No server, no database, no other users.</p>
+<div class="row">
+<div class="box me"><b>Channel owner</b>reviews each video,<br>moves approved folder to <code>onayli\</code></div><div class="arrow">&rarr;</div>
+<div class="box"><b>Local folder</b><code>onayli\&lt;video&gt;\</code><br>video.mp4, meta.json, thumbnail.jpg</div><div class="arrow">&rarr;</div>
+<div class="box"><b>yt_yukle.py</b>Python, google-api-python-client<br>OAuth 2.0 installed-app flow</div><div class="arrow">&rarr;</div>
+<div class="box yt"><b>YouTube Data API v3</b>videos.insert (private + publishAt)<br>thumbnails.set</div>
+</div>
+<div class="row">
+<div class="box yt"><b>YouTube Analytics API v2</b>reports.query (channel==MINE)<br>+ Data API videos.list, channels.list</div><div class="arrow">&rarr;</div>
+<div class="box"><b>yt_analiz.py</b>weekly, read-only</div><div class="arrow">&rarr;</div>
+<div class="box"><b>Local CSV / Markdown</b><code>analiz\</code> on the owner's PC<br>deleted after 90 days</div><div class="arrow">&rarr;</div>
+<div class="box me"><b>Channel owner</b>reads weekly report,<br>chooses next topics</div>
+</div>
+<div class="row"><div class="box"><b>token.json</b>OAuth token stored only on the owner's PC.<br>Scopes: youtube.upload, youtube.readonly, yt-analytics.readonly</div></div>
+<p><small>Source: https://fhkoksal.github.io/docs/yt_yukle.html</small></p>
+</body></html>

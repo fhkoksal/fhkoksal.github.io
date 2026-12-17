@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>User flow - carveout-otomasyon</title><style>body{font-family:Arial,sans-serif;max-width:1100px;margin:30px auto;padding:0 20px;color:#222}.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0}.box{border:2px solid #333;border-radius:8px;padding:14px 16px;background:#f6f3ee;min-width:170px;text-align:center;font-size:15px}.box b{display:block;margin-bottom:4px}.yt{background:#fde8e6;border-color:#c00}.me{background:#e8f0fd;border-color:#2457a6}.arrow{font-size:28px}small{color:#555}</style></head><body>
+<h1>carveout-otomasyon: user flow</h1>
+<p>Only one user: the owner of The Carve-Out channel.</p>
+<div class="row">
+<div class="box me"><b>1. One-time sign-in</b>Owner runs the tool; Google consent screen opens; owner grants access to own channel</div><div class="arrow">&rarr;</div>
+<div class="box"><b>2. Video prepared</b>Owner edits video, title, description, sources; sets synthetic-media disclosure</div><div class="arrow">&rarr;</div>
+<div class="box me"><b>3. Human approval</b>Owner watches the video and moves it to the approved folder</div>
+</div>
+<div class="row">
+<div class="box"><b>4. Upload</b>Tool uploads to owner's channel as private with publishAt schedule</div><div class="arrow">&rarr;</div>
+<div class="box yt"><b>5. YouTube publishes</b>at the scheduled time</div><div class="arrow">&rarr;</div>
+<div class="box"><b>6. Weekly analytics</b>Tool reads own channel stats (read-only)</div><div class="arrow">&rarr;</div>
+<div class="box me"><b>7. Owner decides</b>next topics and changes</div>
+</div>
+<div class="row"><div class="box"><b>Revoke at any time</b>myaccount.google.com/permissions, or delete token.json</div></div>
+</body></html>

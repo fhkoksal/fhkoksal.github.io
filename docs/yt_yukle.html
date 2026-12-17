@@ -1,0 +1,133 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>yt_yukle.py - full upload script</title><style>body{font-family:Arial,sans-serif;margin:20px}pre{font-size:12px;line-height:1.35;background:#f7f7f7;padding:12px;border:1px solid #ddd}</style></head><body><h1>yt_yukle.py (complete, working upload script)</h1><pre>&quot;&quot;&quot;
+YouTube&#x27;a video yukler ve yayin saatini planlar (YouTube Data API v3).
+
+Kullanim:
+    python yt_yukle.py &lt;video_klasoru&gt;
+
+Klasorde olmasi gerekenler:
+    video.mp4          yuklenecek video
+    meta.json          baslik, aciklama, etiketler, yayin zamani
+    thumbnail.jpg      (istege bagli) kapak resmi
+
+meta.json ornegi:
+{
+  &quot;title&quot;: &quot;...&quot;,
+  &quot;description&quot;: &quot;...&quot;,
+  &quot;tags&quot;: [&quot;history&quot;, &quot;...&quot;],
+  &quot;categoryId&quot;: &quot;27&quot;,
+  &quot;publishAt&quot;: &quot;2027-01-08T17:00:00Z&quot;,   // UTC. Bos birakilirsa hemen herkese acik olur
+  &quot;containsSyntheticMedia&quot;: true,
+  &quot;madeForKids&quot;: false
+}
+
+Basarili yuklemeden sonra klasore youtube.json yazar (video id ve link).
+Ayni klasor ikinci kez yuklenmez.
+
+Ilk calistirmada tarayici acilir, YouTube hesabinla izin verirsin.
+Izin token.json dosyasina kaydedilir, sonraki calistirmalar sormaz.
+&quot;&quot;&quot;
+import json
+import sys
+from pathlib import Path
+
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+BURASI = Path(__file__).resolve().parent
+SCOPES = [
+    &quot;https://www.googleapis.com/auth/youtube.upload&quot;,
+    &quot;https://www.googleapis.com/auth/youtube.readonly&quot;,
+    &quot;https://www.googleapis.com/auth/yt-analytics.readonly&quot;,
+]
+
+
+def kimlik():
+    token = BURASI / &quot;token.json&quot;
+    creds = None
+    if token.exists():
+        creds = Credentials.from_authorized_user_file(str(token), SCOPES)
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file(
+                str(BURASI / &quot;client_secret.json&quot;), SCOPES
+            )
+            creds = flow.run_local_server(port=0)
+        token.write_text(creds.to_json(), encoding=&quot;utf-8&quot;)
+    return creds
+
+
+def yukle(klasor: Path):
+    sonuc = klasor / &quot;youtube.json&quot;
+    if sonuc.exists():
+        print(f&quot;Zaten yuklenmis: {sonuc.read_text(encoding=&#x27;utf-8&#x27;)}&quot;)
+        return
+    meta = json.loads((klasor / &quot;meta.json&quot;).read_text(encoding=&quot;utf-8&quot;))
+    video = klasor / &quot;video.mp4&quot;
+    if not video.exists():
+        sys.exit(f&quot;Video yok: {video}&quot;)
+
+    status = {
+        &quot;selfDeclaredMadeForKids&quot;: bool(meta.get(&quot;madeForKids&quot;, False)),
+        &quot;containsSyntheticMedia&quot;: bool(meta.get(&quot;containsSyntheticMedia&quot;, True)),
+    }
+    if meta.get(&quot;publishAt&quot;):
+        # Planli yayin icin video once &#x27;private&#x27; olmali
+        status[&quot;privacyStatus&quot;] = &quot;private&quot;
+        status[&quot;publishAt&quot;] = meta[&quot;publishAt&quot;]
+    else:
+        status[&quot;privacyStatus&quot;] = meta.get(&quot;privacyStatus&quot;, &quot;public&quot;)
+
+    body = {
+        &quot;snippet&quot;: {
+            &quot;title&quot;: meta[&quot;title&quot;][:100],
+            &quot;description&quot;: meta.get(&quot;description&quot;, &quot;&quot;)[:5000],
+            &quot;tags&quot;: meta.get(&quot;tags&quot;, []),
+            &quot;categoryId&quot;: str(meta.get(&quot;categoryId&quot;, &quot;27&quot;)),
+            &quot;defaultLanguage&quot;: meta.get(&quot;language&quot;, &quot;en&quot;),
+            &quot;defaultAudioLanguage&quot;: meta.get(&quot;language&quot;, &quot;en&quot;),
+        },
+        &quot;status&quot;: status,
+    }
+
+    yt = build(&quot;youtube&quot;, &quot;v3&quot;, credentials=kimlik())
+    istek = yt.videos().insert(
+        part=&quot;snippet,status&quot;,
+        body=body,
+        media_body=MediaFileUpload(str(video), chunksize=8 * 1024 * 1024, resumable=True),
+    )
+    cevap = None
+    while cevap is None:
+        durum, cevap = istek.next_chunk()
+        if durum:
+            print(f&quot;Yukleniyor: %{int(durum.progress() * 100)}&quot;)
+    vid = cevap[&quot;id&quot;]
+    print(f&quot;Yuklendi: https://youtu.be/{vid}&quot;)
+
+    kapak = klasor / &quot;thumbnail.jpg&quot;
+    if kapak.exists():
+        try:
+            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(kapak))).execute()
+            print(&quot;Kapak yuklendi.&quot;)
+        except Exception as e:  # kapak icin kanal dogrulamasi gerekebilir
+            print(f&quot;Kapak yuklenemedi: {e}&quot;)
+
+    sonuc.write_text(
+        json.dumps(
+            {&quot;id&quot;: vid, &quot;url&quot;: f&quot;https://youtu.be/{vid}&quot;, &quot;publishAt&quot;: meta.get(&quot;publishAt&quot;),
+             &quot;uploadStatus&quot;: cevap.get(&quot;status&quot;, {})},
+            ensure_ascii=False, indent=2,
+        ),
+        encoding=&quot;utf-8&quot;,
+    )
+
+
+if __name__ == &quot;__main__&quot;:
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    yukle(Path(sys.argv[1]).resolve())
+</pre></body></html>
